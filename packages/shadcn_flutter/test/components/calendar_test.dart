@@ -364,5 +364,87 @@ void main() {
       expect(view.year, equals(2024));
       expect(view.month, equals(3));
     });
+
+    testWidgets('starts the week on firstDayOfWeek of the inherited theme', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        SimpleApp(
+          child: ComponentTheme<CalendarTheme>(
+            data: const CalendarTheme(firstDayOfWeek: DateTime.monday),
+            child: Calendar(
+              view: CalendarView(2024, 3),
+              selectionMode: CalendarSelectionMode.single,
+            ),
+          ),
+        ),
+      );
+
+      final grid = tester.widget<CalendarGrid>(find.byType(CalendarGrid));
+      expect(grid.data.firstDayOfWeek, equals(DateTime.monday));
+      expect(
+        tester.getCenter(find.text('Mo')).dx,
+        lessThan(tester.getCenter(find.text('Su')).dx),
+      );
+    });
+
+    testWidgets('starts the week on firstDayOfWeek of its own theme', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        SimpleApp(
+          child: Calendar(
+            view: CalendarView(2024, 3),
+            selectionMode: CalendarSelectionMode.single,
+            theme: const CalendarTheme(firstDayOfWeek: DateTime.monday),
+          ),
+        ),
+      );
+
+      final grid = tester.widget<CalendarGrid>(find.byType(CalendarGrid));
+      expect(grid.data.firstDayOfWeek, equals(DateTime.monday));
+    });
+
+    testWidgets('rebuilds the grid when firstDayOfWeek changes', (
+      tester,
+    ) async {
+      Widget calendarStartingOn(int firstDayOfWeek) {
+        return SimpleApp(
+          child: Calendar(
+            view: CalendarView(2024, 3),
+            selectionMode: CalendarSelectionMode.single,
+            theme: CalendarTheme(firstDayOfWeek: firstDayOfWeek),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(calendarStartingOn(DateTime.sunday));
+      await tester.pumpWidget(calendarStartingOn(DateTime.monday));
+
+      final grid = tester.widget<CalendarGrid>(find.byType(CalendarGrid));
+      expect(grid.data.firstDayOfWeek, equals(DateTime.monday));
+      expect(grid.data.items.first.date, equals(DateTime(2024, 2, 26)));
+    });
+
+    testWidgets('DatePickerDialog passes its theme to its calendars', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        SimpleApp(
+          child: DatePickerDialog(
+            initialViewType: CalendarViewType.date,
+            initialView: CalendarView(2024, 3),
+            selectionMode: CalendarSelectionMode.range,
+            theme: const CalendarTheme(firstDayOfWeek: DateTime.monday),
+          ),
+        ),
+      );
+
+      final grids = tester.widgetList<CalendarGrid>(find.byType(CalendarGrid));
+      expect(grids, hasLength(2));
+      for (final grid in grids) {
+        expect(grid.data.firstDayOfWeek, equals(DateTime.monday));
+      }
+    });
   });
 }

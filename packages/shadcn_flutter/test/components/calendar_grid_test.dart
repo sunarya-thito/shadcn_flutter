@@ -310,5 +310,160 @@ void main() {
         expect(rowWidget.children.length, equals(7));
       }
     });
+
+    testWidgets('CalendarGridData starts weeks on Sunday by default', (
+      tester,
+    ) async {
+      final data = CalendarGridData(month: 3, year: 2024);
+
+      expect(data.firstDayOfWeek, equals(DateTime.sunday));
+      expect(data.items.first.date, equals(DateTime(2024, 2, 25)));
+    });
+
+    testWidgets('CalendarGridData starts weeks on firstDayOfWeek', (
+      tester,
+    ) async {
+      final data = CalendarGridData(
+        month: 3,
+        year: 2024,
+        firstDayOfWeek: DateTime.monday,
+      );
+
+      // March 1st 2024 is a Friday, so Monday to Thursday come from February.
+      expect(data.items.first.date, equals(DateTime(2024, 2, 26)));
+      final firstOfMonth = data.items.firstWhere(
+        (item) => !item.fromAnotherMonth,
+      );
+      expect(firstOfMonth.date, equals(DateTime(2024, 3, 1)));
+      expect(firstOfMonth.indexInRow, equals(4));
+    });
+
+    testWidgets('CalendarGridData has no leading days when the month starts on '
+        'firstDayOfWeek', (tester) async {
+      // April 1st 2024 is a Monday.
+      final data = CalendarGridData(
+        month: 4,
+        year: 2024,
+        firstDayOfWeek: DateTime.monday,
+      );
+
+      expect(data.items.first.date, equals(DateTime(2024, 4, 1)));
+      expect(data.items.first.fromAnotherMonth, isFalse);
+    });
+
+    testWidgets('each day of the month sits in the column of its weekday', (
+      tester,
+    ) async {
+      for (
+        var firstDayOfWeek = DateTime.monday;
+        firstDayOfWeek <= DateTime.sunday;
+        firstDayOfWeek++
+      ) {
+        for (var month = 1; month <= 12; month++) {
+          final data = CalendarGridData(
+            month: month,
+            year: 2024,
+            firstDayOfWeek: firstDayOfWeek,
+          );
+
+          expect(data.items.length % 7, equals(0));
+          for (final item in data.items.where((i) => !i.fromAnotherMonth)) {
+            expect(
+              (item.date.weekday - firstDayOfWeek) % 7,
+              equals(item.indexInRow),
+              reason: '${item.date} with weeks from $firstDayOfWeek',
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets('days of adjacent months are whole days in their columns', (
+      tester,
+    ) async {
+      // Only fails in a time zone with daylight saving time, such as
+      // Europe/Amsterdam: 2024 crosses it at the end of March and October.
+      for (
+        var firstDayOfWeek = DateTime.monday;
+        firstDayOfWeek <= DateTime.sunday;
+        firstDayOfWeek++
+      ) {
+        for (var month = 1; month <= 12; month++) {
+          final data = CalendarGridData(
+            month: month,
+            year: 2024,
+            firstDayOfWeek: firstDayOfWeek,
+          );
+
+          for (final item in data.items.where((i) => i.fromAnotherMonth)) {
+            final date = item.date;
+            final reason = '$date in month $month, weeks from $firstDayOfWeek';
+            expect(
+              date,
+              equals(DateTime(date.year, date.month, date.day)),
+              reason: reason,
+            );
+            expect(
+              (date.weekday - firstDayOfWeek) % 7,
+              equals(item.indexInRow),
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
+
+    testWidgets('CalendarGridData equality includes firstDayOfWeek', (
+      tester,
+    ) async {
+      final sunday = CalendarGridData(month: 4, year: 2024);
+      final monday = CalendarGridData(
+        month: 4,
+        year: 2024,
+        firstDayOfWeek: DateTime.monday,
+      );
+
+      expect(sunday, isNot(equals(monday)));
+    });
+
+    testWidgets('weekday header starts on Sunday by default', (tester) async {
+      await tester.pumpWidget(
+        SimpleApp(
+          child: CalendarGrid(
+            data: CalendarGridData(month: 3, year: 2024),
+            itemBuilder: (item) => Text(item.date.day.toString()),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getCenter(find.text('Su')).dx,
+        lessThan(tester.getCenter(find.text('Mo')).dx),
+      );
+    });
+
+    testWidgets('weekday header starts on firstDayOfWeek', (tester) async {
+      await tester.pumpWidget(
+        SimpleApp(
+          child: CalendarGrid(
+            data: CalendarGridData(
+              month: 3,
+              year: 2024,
+              firstDayOfWeek: DateTime.monday,
+            ),
+            itemBuilder: (item) => Text(item.date.day.toString()),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getCenter(find.text('Mo')).dx,
+        lessThan(tester.getCenter(find.text('Tu')).dx),
+      );
+      expect(
+        tester.getCenter(find.text('Sa')).dx,
+        lessThan(tester.getCenter(find.text('Su')).dx),
+      );
+    });
   });
 }
