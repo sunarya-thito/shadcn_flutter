@@ -1952,9 +1952,6 @@ class CalendarGridData {
     int daysInMonth = DateTime(year, month == 12 ? 1 : month + 1, 0).day;
 
     int prevMonthDays = (firstDayOfMonth.weekday - firstDayOfWeek) % 7;
-    DateTime prevMonthLastDay = firstDayOfMonth.subtract(
-      Duration(days: prevMonthDays),
-    );
 
     List<CalendarGridItem> items = [];
 
@@ -1964,7 +1961,7 @@ class CalendarGridData {
       int currentItemIndex = itemCount++;
       items.add(
         CalendarGridItem(
-          prevMonthLastDay.add(Duration(days: i)),
+          DateTime(year, month, i - prevMonthDays + 1),
           currentItemIndex % 7,
           true,
           currentItemIndex ~/ 7,
@@ -1986,14 +1983,13 @@ class CalendarGridData {
     }
 
     int remainingDays = (7 - (items.length % 7)) % 7;
-    DateTime nextMonthFirstDay = DateTime(year, month + 1, 1);
 
     if (remainingDays < 7) {
       for (int i = 0; i < remainingDays; i++) {
         int currentItemIndex = itemCount++;
         items.add(
           CalendarGridItem(
-            nextMonthFirstDay.add(Duration(days: i)),
+            DateTime(year, month + 1, i + 1),
             currentItemIndex % 7,
             true,
             currentItemIndex ~/ 7,

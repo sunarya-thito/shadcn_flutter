@@ -378,6 +378,41 @@ void main() {
       }
     });
 
+    testWidgets('days of adjacent months are whole days in their columns', (
+      tester,
+    ) async {
+      // Only fails in a time zone with daylight saving time, such as
+      // Europe/Amsterdam: 2024 crosses it at the end of March and October.
+      for (
+        var firstDayOfWeek = DateTime.monday;
+        firstDayOfWeek <= DateTime.sunday;
+        firstDayOfWeek++
+      ) {
+        for (var month = 1; month <= 12; month++) {
+          final data = CalendarGridData(
+            month: month,
+            year: 2024,
+            firstDayOfWeek: firstDayOfWeek,
+          );
+
+          for (final item in data.items.where((i) => i.fromAnotherMonth)) {
+            final date = item.date;
+            final reason = '$date in month $month, weeks from $firstDayOfWeek';
+            expect(
+              date,
+              equals(DateTime(date.year, date.month, date.day)),
+              reason: reason,
+            );
+            expect(
+              (date.weekday - firstDayOfWeek) % 7,
+              equals(item.indexInRow),
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
+
     testWidgets('CalendarGridData equality includes firstDayOfWeek', (
       tester,
     ) async {
