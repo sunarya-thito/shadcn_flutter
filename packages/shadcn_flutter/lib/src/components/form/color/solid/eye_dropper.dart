@@ -128,6 +128,13 @@ class _EyeDropperCompleter {
 class _EyeDropperLayerState extends State<EyeDropperLayer>
     implements EyeDropperLayerScope {
   final GlobalKey _repaintKey = GlobalKey();
+
+  /// Only focusable during a session. The layer wraps the whole app, so while
+  /// idle it must not be a focus traversal candidate next to the app itself.
+  final FocusNode _focusNode = FocusNode(
+    debugLabel: 'EyeDropperLayer',
+    canRequestFocus: false,
+  );
   _ScreenshotResult? _currentPicking;
   EyeDropperResult? _preview;
   Offset? _currentPosition;
@@ -136,6 +143,7 @@ class _EyeDropperLayerState extends State<EyeDropperLayer>
   @override
   void dispose() {
     _currentPicking?.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -178,6 +186,10 @@ class _EyeDropperLayerState extends State<EyeDropperLayer>
       );
       _currentPicking = screenshot;
     });
+    // Requested explicitly because autofocus is ignored when something in the
+    // app already has focus.
+    _focusNode.canRequestFocus = true;
+    _focusNode.requestFocus();
     final result = await completer.future;
     if (historyStorage != null && result != null) {
       historyStorage.addHistory(result);
@@ -197,6 +209,8 @@ class _EyeDropperLayerState extends State<EyeDropperLayer>
         _currentPicking = null;
         _currentPosition = null;
       });
+      // Also hands focus back to whatever had it before the session.
+      _focusNode.canRequestFocus = false;
     } else {
       _session = null;
       _preview = null;
@@ -280,7 +294,7 @@ class _EyeDropperLayerState extends State<EyeDropperLayer>
       child: Data<EyeDropperLayerScope>.inherit(
         data: this,
         child: Focus(
-          autofocus: _session != null,
+          focusNode: _focusNode,
           // Without an escape hatch, a session started where no hover events
           // arrive would leave the app stuck behind the IgnorePointer below.
           onKeyEvent: (node, event) {
